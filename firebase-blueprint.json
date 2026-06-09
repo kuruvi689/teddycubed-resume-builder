@@ -1,0 +1,58 @@
+{
+  "collections": {
+    "users": {
+      "description": "Signed-in resume builder users",
+      "fields": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "resumesCreated": { "type": "integer" },
+        "credits": { "type": "integer" },
+        "role": { "type": "string", "enum": ["admin", "user"] }
+      },
+      "required": ["uid", "email", "displayName", "role"]
+    },
+    "resumes": {
+      "description": "User-owned resume documents",
+      "fields": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "templateId": { "type": "string" },
+        "data": { "type": "object" },
+        "analysis": { "type": "object" },
+        "isExported": { "type": "boolean" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["id", "userId", "templateId", "data"]
+    },
+    "templates": {
+      "description": "Resume template metadata",
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "previewUrl": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["id", "name", "isActive"]
+    }
+  },
+  "securityRules": {
+    "/users/{uid}": {
+      "read": "Owner or admin",
+      "write": "Owner with immutable billing/admin fields, or admin"
+    },
+    "/resumes/{resumeId}": {
+      "read": "Owner or admin",
+      "write": "Owner only"
+    },
+    "/templates/{templateId}": {
+      "read": "Public",
+      "write": "Admin only"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function validUserProfile(data) {
+      return data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'isPremium', 'resumesCreated', 'credits', 'role']) &&
+        data.uid is string &&
+        data.email is string &&
+        data.displayName is string &&
+        data.photoURL is string &&
+        data.isPremium is bool &&
+        data.resumesCreated is int &&
+        data.credits is int &&
+        data.role in ['admin', 'user'];
+    }
+
+    function validResume(data) {
+      return data.keys().hasOnly(['id', 'userId', 'data', 'templateId', 'analysis', 'createdAt', 'updatedAt', 'isExported']) &&
+        data.userId is string &&
+        data.templateId is string;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) &&
+        validUserProfile(request.resource.data) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.role == 'user' &&
+        request.resource.data.credits == 0 &&
+        request.resource.data.isPremium == false;
+      allow update: if (isOwner(uid) &&
+        validUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.credits == resource.data.credits &&
+        request.resource.data.isPremium == resource.data.isPremium) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /resumes/{resumeId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        validResume(request.resource.data) &&
+        request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() &&
+        validResume(request.resource.data) &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /templates/{templateId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
